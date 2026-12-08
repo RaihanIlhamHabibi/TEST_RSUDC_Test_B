@@ -2,9 +2,9 @@
 UJI KOMPETENSI TEKNIS - STAFF AI PROGRAMMER
 RSUD CENGKARENG
 ============================================
-Nama    : [Nama Lengkap]
-NIP     : [NIP]
-Email   : [Email]
+Nama    : [Raihan Ilham Habibi]
+NIk     : [3173011312020011]
+Email   : [raihanhasanuddin151@gmail.com]
 Posisi  : Staff AI Programmer
 Jenis   : TES NON AI (Laravel Handmade)
 Tanggal : 8 Desember 2026
