@@ -1,0 +1,116 @@
+============================================
+UJI KOMPETENSI TEKNIS - STAFF AI PROGRAMMER
+RSUD CENGKARENG
+============================================
+Nama    : [Nama Lengkap]
+NIP     : [NIP]
+Email   : [Email]
+Posisi  : Staff AI Programmer
+Jenis   : TES NON AI (Laravel Handmade)
+Tanggal : 8 Desember 2026
+============================================
+
+
+CATATAN PENGERJAAN
+------------------
+
+Aplikasi ini saya beri nama "SIMANTAP" (Sistem Informasi Manajemen Tim & Pegawai)
+untuk RSUD Cengkareng. Tujuannya sederhana: memudahkan penyusunan tim kerja
+dengan memilih langsung anggotanya dari data master pegawai, tanpa perlu lagi
+mengelola daftar anggota secara manual di spreadsheet.
+
+Fungsi yang saya kerjakan sesuai permintaan tes:
+  1. Membuat data master tim.
+  2. Membuat data tim dari master pegawai.
+  3. Menampilkan daftar tim beserta anggotanya.
+  4. Menghapus tim dari daftar.
+
+
+1. RANCANGAN DATABASE
+
+Saya membagi data menjadi tiga tabel agar tidak terjadi pengulangan data
+(normalisasi):
+  - tabel "pegawai"  : menyimpan data induk pegawai (NIP, nama, jabatan, unit, dll).
+  - tabel "tim"      : menyimpan data tim (kode, nama, deskripsi, tanggal dibentuk).
+  - tabel "tim_pegawai" : tabel perantara (pivot) yang menyimpan keanggotaan.
+
+Hubungan antara pegawai dan tim saya buat many-to-many, karena satu pegawai
+memungkinkan ikut di lebih dari satu tim. Satu pegawai yang sama tidak perlu
+disimpan berulang; yang menyimpan hubungan antar keduanya cukup tabel pivot.
+
+Yang perlu saya putuskan adalah cara menandai ketua tim. Daripada menambah
+kolom "ketua_id" di tabel tim (yang berisiko tidak sinkron dengan daftar
+anggota), saya memakai kolom "peran" pada tabel pivot yang berisi "Ketua" atau
+"Anggota". Dengan begitu penunjukan ketua otomatis tergabung dengan data
+keanggotaannya, dan saya cukup memberi aturan validasi bahwa tiap tim harus
+punya tepat satu ketua.
+
+Untuk kolom jenis_kelamin dan peran saya gunakan tipe enum agar nilainya
+konsisten. Setiap foreign key saya beri batasan "ON DELETE CASCADE" supaya saat
+tim dihapus, baris keanggotaan di tabel pivot ikut terhapus otomatis (tidak
+menyisakan data menggantung). Kombinasi tim_id + pegawai_id saya buat unik agar
+satu pegawai tidak bisa dimasukkan dua kali ke tim yang sama.
+
+
+2. RANCANGAN API
+
+Karena tes ini meminta pemisahan front-end dan back-end dengan metode API, saya
+membangun back-end sebagai penyedia data JSON, lalu front-end mengambilnya lewat
+AJAX. Halaman Blade sama sekali tidak menyentuh database secara langsung; route
+web hanya mengembalikan tampilan halaman.
+
+Supaya kode tidak berulang (DRY), saya membuat beberapa pembantu yang dipakai
+berulang:
+  - Sebuah trait "ApiResponse" untuk menyatukan format balasan JSON, sehingga
+    semua endpoint selalu mengembalikan struktur { success, message, data } yang
+    sama. Dengan ini controller tidak perlu menulis format response berulang.
+  - API Resource (PegawaiResource dan TimResource) untuk mengatur bentuk data
+    yang dikirim ke front-end, sehingga format JSON tidak ditulis ulang di
+    banyak tempat.
+  - Form Request "TimRequest" untuk memusatkan aturan validasi, sehingga aturan
+    yang sama tidak ditulis dua kali di store dan update.
+
+Endpoint yang tersedia:
+  GET    /api/pegawai        daftar pegawai (ada pencarian ?q=)
+  GET    /api/pegawai/{id}   detail pegawai
+  GET    /api/tim            daftar tim beserta anggotanya
+  POST   /api/tim            simpan tim baru beserta anggotanya
+  GET    /api/tim/{id}       detail tim
+  PUT    /api/tim/{id}       ubah tim dan susunan anggotanya
+  DELETE /api/tim/{id}       hapus tim
+
+Saat menyimpan tim, saya bungkus prosesnya dalam database transaction. Jadi
+pembuatan tim dan penyimpanan anggotanya berhasil bersama-sama, atau dibatalkan
+seluruhnya bila ada yang gagal. Untuk mengaitkan anggota, saya memanfaatkan
+method sync() bawaan Eloquent.
+
+Validasi penting yang saya terapkan: kode tim dan nama tim harus unik, minimal
+ada satu anggota, dan wajib ada tepat satu ketua. Aturan "tepat satu ketua" saya
+taruh di method after() pada Form Request agar bisa memeriksa keseluruhan
+daftar anggota, bukan hanya per baris.
+
+
+3. SISI TAMPILAN (FRONT-END)
+
+Front-end saya bangun memakai Blade + Bootstrap untuk tampilan dan jQuery AJAX
+untuk mengambil data dari API. Halaman utamanya:
+  - Beranda  : ringkasan jumlah pegawai, jumlah tim, dan jumlah unit kerja.
+  - Data Tim : daftar tim (kartu berisi ketua & anggota) + tombol tambah dan
+               hapus. Saat menambah tim, muncul jendela berisi daftar pegawai
+               yang bisa dicari dan dipilih sebagai Ketua atau Anggota.
+  - Master Pegawai : daftar seluruh pegawai dengan pencarian server-side.
+
+Pencarian pegawai saya buat dengan jeda (debounce) agar tidak mengirim request
+terlalu sering saat mengetik. Setiap aksi (simpan/hapus) menampilkan notifikasi
+dan daftar tim langsung diperbarui tanpa memuat ulang halaman. Pesan error
+validasi dari server (kode 422) saya tampilkan langsung di form.
+
+
+4. HAL YANG SAYA PELAJARI
+
+Mengerjakan ini secara manual membuat saya lebih memahami alur kerja Eloquent,
+terutama relasi many-to-many beserta tabel pivot. Saya juga belajar bahwa
+memisahkan API dan front-end menuntut disiplin: data harus rapi di sisi server,
+dan di sisi klien harus jelas kapan data diambil dan ditampilkan ulang. Menulis
+kode yang DRY (trait, resource, form request) pada awalnya terasa menambah
+berkas, tetapi terbukti menghemat pekerjaan ketika ada perubahan.
